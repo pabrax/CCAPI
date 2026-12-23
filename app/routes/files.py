@@ -6,7 +6,7 @@ import os
 import mimetypes
 import urllib.parse
 from pathlib import Path as _Path
-from typing import Iterator
+from typing import BinaryIO, Iterator
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse, StreamingResponse
 from starlette.background import BackgroundTask
@@ -22,11 +22,15 @@ router = APIRouter(tags=["files"])
 CHUNK_SIZE = 64 * 1024
 
 
-def _iter_file(path: _Path) -> Iterator[bytes]:
-    """Lee el archivo en bloques, cerrándolo al terminar."""
-    with open(path, "rb") as f:
-        while chunk := f.read(CHUNK_SIZE):
-            yield chunk
+def _iter_chunks(file: BinaryIO) -> Iterator[bytes]:
+    while chunk := file.read(CHUNK_SIZE):
+        yield chunk
+
+
+def _discard(file: BinaryIO, path: _Path) -> None:
+    """Cierra y borra un archivo temporal (Windows no permite borrarlo mientras está abierto)."""
+    file.close()
+    os.remove(path)
 
 
 @router.get("/files/{job_id}")
@@ -135,18 +139,18 @@ def download_archive(job_id: str):
         # Crear ZIP usando FileManager
         zip_path = file_manager.create_archive(job_id, metadata.files)
         
-        # Servir con auto-eliminación
-        background = BackgroundTask(lambda path: os.remove(path), str(zip_path))
+        size = zip_path.stat().st_size
+        zip_file = open(zip_path, "rb")
         
         # Sin FileResponse: atendería cabeceras Range, y este ZIP se borra tras la primera respuesta
         return StreamingResponse(
-            _iter_file(zip_path),
+            _iter_chunks(zip_file),
             media_type="application/zip",
             headers={
-                "Content-Length": str(zip_path.stat().st_size),
+                "Content-Length": str(size),
                 "Content-Disposition": f'attachment; filename="{job_id}.zip"',
             },
-            background=background
+            background=BackgroundTask(_discard, zip_file, zip_path),
         )
         
     except JobNotFoundException:
