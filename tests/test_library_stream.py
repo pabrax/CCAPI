@@ -24,10 +24,11 @@ def track(sandbox):
     return track_repo.upsert(path=audio, job_id="job1", fmt="mp3", size_bytes=len(DATA))
 
 
-def test_installed_fileresponse_ignores_range(tmp_path):
-    """Characterization (design decision 7): starlette 0.27 FileResponse has no Range support.
+def test_installed_fileresponse_supports_range(tmp_path):
+    """Characterization (design decision 7): starlette 1.x FileResponse answers Range requests.
 
-    If this starts failing after an upgrade, the custom streamer can shrink to headers + MIME.
+    Starlette 0.27 ignored them, which is why the custom streamer exists; it can now shrink to
+    headers + MIME. File downloads use FileResponse, so they accept partial requests too.
     """
     audio = tmp_path / "a.mp3"
     audio.write_bytes(DATA)
@@ -36,9 +37,9 @@ def test_installed_fileresponse_ignores_range(tmp_path):
 
     res = TestClient(plain).get("/f", headers={"Range": "bytes=1000-1999"})
 
-    assert res.status_code == 200
-    assert len(res.content) == len(DATA)
-    assert "content-range" not in res.headers and "accept-ranges" not in res.headers
+    assert res.status_code == 206
+    assert res.content == DATA[1000:2000]
+    assert res.headers["content-range"] == f"bytes 1000-1999/{len(DATA)}"
 
 
 def test_full_response_headers(client, track):

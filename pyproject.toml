@@ -6,7 +6,7 @@ readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
     "apscheduler>=3.11.1",
-    "fastapi>=0.103.2",
+    "fastapi>=0.166.0",
     "httpx>=0.27,<0.28",
     "mutagen>=1.47.0",
     "python-dotenv>=1.2.1",
@@ -19,3 +19,8 @@ dependencies = [
 dev = [
     "pytest>=9.1.1",
 ]
+
+[tool.uv]
+# spotdl 4.4.3 caps fastapi below 0.104 for its own web UI, which this project does not use.
+# The cap would keep a vulnerable starlette.
+override-dependencies = ["fastapi>=0.166.0"]
