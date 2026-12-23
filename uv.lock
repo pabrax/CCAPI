@@ -7,7 +7,7 @@ resolution-markers = [
 ]
 
 [manifest]
-overrides = [{ name = "fastapi", specifier = ">=0.166.0" }]
+overrides = [{ name = "fastapi", specifier = ">=0.166.0,<0.167" }]
 
 [[package]]
 name = "annotated-doc"

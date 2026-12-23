@@ -6,8 +6,9 @@ import os
 import mimetypes
 import urllib.parse
 from pathlib import Path as _Path
+from typing import Iterator
 from fastapi import APIRouter, HTTPException
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, StreamingResponse
 from starlette.background import BackgroundTask
 
 from ..managers import file_manager, metadata_manager
@@ -17,6 +18,15 @@ from ..helpers import FileNameHelper
 
 
 router = APIRouter(tags=["files"])
+
+CHUNK_SIZE = 64 * 1024
+
+
+def _iter_file(path: _Path) -> Iterator[bytes]:
+    """Lee el archivo en bloques, cerrándolo al terminar."""
+    with open(path, "rb") as f:
+        while chunk := f.read(CHUNK_SIZE):
+            yield chunk
 
 
 @router.get("/files/{job_id}")
@@ -128,10 +138,14 @@ def download_archive(job_id: str):
         # Servir con auto-eliminación
         background = BackgroundTask(lambda path: os.remove(path), str(zip_path))
         
-        return FileResponse(
-            path=str(zip_path),
+        # Sin FileResponse: atendería cabeceras Range, y este ZIP se borra tras la primera respuesta
+        return StreamingResponse(
+            _iter_file(zip_path),
             media_type="application/zip",
-            filename=f"{job_id}.zip",
+            headers={
+                "Content-Length": str(zip_path.stat().st_size),
+                "Content-Disposition": f'attachment; filename="{job_id}.zip"',
+            },
             background=background
         )
         

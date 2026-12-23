@@ -21,6 +21,6 @@ dev = [
 ]
 
 [tool.uv]
-# spotdl 4.4.3 caps fastapi below 0.104 for its own web UI, which this project does not use.
-# The cap would keep a vulnerable starlette.
-override-dependencies = ["fastapi>=0.166.0"]
+# spotdl 4.4.3 caps fastapi below 0.104, which would keep a vulnerable starlette. Every spotdl run
+# imports its web module, so raise the upper bound only if tests/test_dependencies.py still passes.
+override-dependencies = ["fastapi>=0.166.0,<0.167"]
